@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hedge Bet</title>
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1f6fff">
+
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; padding: 18px; background: #f6f7fb; }
+    .card { max-width: 520px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+    h1 { font-size: 18px; margin: 0 0 12px; }
+    .row { display: grid; grid-template-columns: 1fr 140px; gap: 10px; align-items: center; margin: 10px 0; min-width: 0; }
+    label { font-size: 14px; color: #222; min-width: 0; }
+    input { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid #d7dbe7; font-size: 15px; text-align: right; }
+    input:focus { outline: none; border-color: #7aa7ff; box-shadow: 0 0 0 3px rgba(122,167,255,.25); }
+    .out { background: #f2f6ff; border: 1px solid #d7e3ff; }
+    .divider { height: 1px; background: #eee; margin: 14px 0; }
+    .pill { display:inline-block; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .yes { background: #e8fff0; color: #167a3a; border: 1px solid #bff0cf; }
+    .no  { background: #ffecec; color: #a01818; border: 1px solid #ffc7c7; }
+    .muted { color: #666; font-size: 12px; margin-top: 10px; }
+    button { width: 100%; padding: 11px 12px; border-radius: 12px; border: none; background: #1f6fff; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
+    button:active { transform: scale(.99); }
+    .small { font-size: 12px; color: #555; margin-top: 6px; }
+
+    /* FIX: outputs section uses vertical labels so nothing overlaps on small screens */
+    .outputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .outbox { min-width: 0; }
+    .outbox .olabel { font-size: 13px; color: #222; margin: 0 0 6px; font-weight: 600; }
+    @media (max-width: 420px) {
+      .outputs { grid-template-columns: 1fr; }
+      .row { grid-template-columns: 1fr 150px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Υπολογιστής Ισοστάθμισης (2 σημεία: 1 ή 2)</h1>
+
+    <div class="row">
+      <label for="stake1">Ποντάρισμα στο 1 (A) €</label>
+      <input id="stake1" type="number" inputmode="decimal" step="0.01" value="100">
+    </div>
+    <div class="row">
+      <label for="odd1">Απόδοση 1 (O1)</label>
+      <input id="odd1" type="number" inputmode="decimal" step="0.01" value="3.30">
+    </div>
+    <div class="row">
+      <label for="odd2">Απόδοση 2 (O2)</label>
+      <input id="odd2" type="number" inputmode="decimal" step="0.01" value="2.00">
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="row">
+      <label>Ποντάρισμα στο 2 (B) €</label>
+      <input id="stake2" class="out" type="text" readonly>
+    </div>
+
+    <div class="outputs">
+      <div class="outbox">
+        <div class="olabel">Σύνολο (A+B) €</div>
+        <input id="total" class="out" type="text" readonly>
+      </div>
+      <div class="outbox">
+        <div class="olabel">Καθαρό κέρδος €</div>
+        <input id="profit" class="out" type="text" readonly>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px;">
+      <label>Arbitrage;</label>
+      <div id="arb" class="pill no">—</div>
+    </div>
+
+    <button id="copyBtn">Αντιγραφή ποσού B</button>
+    <div class="small" id="copyMsg"></div>
+
+    <div class="muted">
+      PWA (δουλεύει και offline). Δεν υπολογίζει ισοπαλία/προμήθειες/cashout.
+    </div>
+  </div>
+
+<script>
+  const els = {
+    stake1: document.getElementById('stake1'),
+    odd1: document.getElementById('odd1'),
+    odd2: document.getElementById('odd2'),
+    stake2: document.getElementById('stake2'),
+    total: document.getElementById('total'),
+    profit: document.getElementById('profit'),
+    arb: document.getElementById('arb'),
+    copyBtn: document.getElementById('copyBtn'),
+    copyMsg: document.getElementById('copyMsg')
+  };
+
+  const fmt2 = (n) => isFinite(n) ? n.toFixed(2) : "";
+
+  function calc() {
+    const A  = parseFloat(els.stake1.value);
+    const O1 = parseFloat(els.odd1.value);
+    const O2 = parseFloat(els.odd2.value);
+
+    if (!(A>0) || !(O1>1) || !(O2>1)) {
+      els.stake2.value = "";
+      els.total.value = "";
+      els.profit.value = "";
+      els.arb.textContent = "—";
+      els.arb.className = "pill no";
+      return;
+    }
+
+    const B = A * O1 / O2;
+    const total = A + B;
+    const ret1 = A * O1;
+    const profit = ret1 - total;
+
+    els.stake2.value = fmt2(B);
+    els.total.value = fmt2(total);
+    els.profit.value = fmt2(profit);
+
+    const isArb = (1/O1 + 1/O2) < 1;
+    els.arb.textContent = isArb ? "ΝΑΙ" : "ΟΧΙ";
+    els.arb.className = "pill " + (isArb ? "yes" : "no");
+  }
+
+  ["input","change"].forEach(ev => {
+    els.stake1.addEventListener(ev, calc);
+    els.odd1.addEventListener(ev, calc);
+    els.odd2.addEventListener(ev, calc);
+  });
+
+  els.copyBtn.addEventListener("click", async () => {
+    els.copyMsg.textContent = "";
+    const val = els.stake2.value;
+    if (!val) return;
+    try {
+      await navigator.clipboard.writeText(val);
+      els.copyMsg.textContent = "✅ Αντιγράφηκε: " + val + "€";
+    } catch {
+      const tmp = document.createElement("textarea");
+      tmp.value = val;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand("copy");
+      document.body.removeChild(tmp);
+      els.copyMsg.textContent = "✅ Αντιγράφηκε: " + val + "€";
+    }
+  });
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  calc();
+</script>
+</body>
+</html>
